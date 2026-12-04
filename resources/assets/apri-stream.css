@@ -1,0 +1,124 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: "Titillium Web", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: #f8f9fa;
+  color: #1c2024;
+  min-height: 100vh;
+}
+
+.sa-viewer-title {
+  margin: 0 0 6px 0;
+  font-size: 1.35rem;
+  color: #1c2024;
+}
+
+.sa-viewer-status {
+  margin: 0 0 14px 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.sa-connect-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  background: #ffffff;
+  padding: 14px;
+  border-radius: 6px;
+  border: 1px solid #dee2e6;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+}
+
+.sa-code-input {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.2rem;
+  padding: 8px 12px;
+  width: 260px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+}
+
+.sa-btn {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sa-btn:focus-visible { outline: 3px solid #ffc107; outline-offset: 2px; }
+.sa-btn--primary { background: #0066cc; color: #fff; }
+.sa-btn--primary:hover { background: #0059b3; }
+.sa-btn--success { background: #28a745; color: #fff; }
+.sa-btn--secondary { background: #6c757d; color: #fff; }
+.sa-btn--info { background: #17a2b8; color: #fff; }
+
+.sa-toolbar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  background: #e9ecef;
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+
+.sa-toolbar.visible { display: flex; }
+
+.sa-toolbar-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #495057;
+}
+
+.sa-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.sa-zoom-btn {
+  background: #ffffff;
+  border: none;
+  padding: 6px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sa-zoom-btn:hover { background: #f1f3f5; }
+
+.sa-zoom-value {
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  min-width: 50px;
+  text-align: center;
+}
+
+.sa-video-stage {
+  width: 100%;
+  overflow: auto;
+  background: #212529;
+  border-radius: 6px;
+  border: 2px solid #343a40;
+  padding: 10px;
+  min-height: 360px;
+}
+
+.sa-video-stage video {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}

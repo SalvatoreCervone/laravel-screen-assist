@@ -1,0 +1,20 @@
+# Dipendenze locali
+vendor/
+composer.lock
+
+# Cache di test e ambienti locali
+.phpunit.result.cache
+.phpunit.cache/
+docker/certs/*.pem
+docker/certs/*.key
+docker/certs/*.crt
+.env
+.env.local
+.env.*.local
+
+# File di sistema e IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
