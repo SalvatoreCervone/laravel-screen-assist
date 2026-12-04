@@ -15,8 +15,10 @@ class AuthorizeStreamAdmin
     {
         $gate = config('screen-assist.admin_gate');
 
-        if (is_string($gate) && $gate !== '') {
-            if (! Gate::forUser($request->user())->allows($gate)) {
+        if (is_string($gate) && trim($gate) !== '') {
+            $user = $request->user();
+
+            if ($user === null || ! Gate::forUser($user)->allows(trim($gate))) {
                 abort(403, 'Accesso non autorizzato alla console di supporto.');
             }
         }

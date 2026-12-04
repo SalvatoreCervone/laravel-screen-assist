@@ -29,9 +29,9 @@ class StreamAssetController
             abort(404);
         }
 
-        $path = dirname(__DIR__, 3) . '/resources/assets/' . $file;
+        $path = self::resolveAssetPath($file);
 
-        if (! is_file($path) || ! is_readable($path)) {
+        if ($path === null) {
             abort(404);
         }
 
@@ -56,6 +56,25 @@ class StreamAssetController
         }
 
         return response($contents, 200, $headers);
+    }
+
+    public static function resolveAssetPath(string $file): ?string
+    {
+        if (! array_key_exists($file, self::ALLOWED_FILES)) {
+            return null;
+        }
+
+        $publishedPath = public_path('vendor/screen-assist/' . $file);
+        if (is_file($publishedPath) && is_readable($publishedPath)) {
+            return $publishedPath;
+        }
+
+        $packagePath = dirname(__DIR__, 3) . '/resources/assets/' . $file;
+        if (is_file($packagePath) && is_readable($packagePath)) {
+            return $packagePath;
+        }
+
+        return null;
     }
 
     /**

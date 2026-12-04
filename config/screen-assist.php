@@ -2,35 +2,66 @@
 
 declare(strict_types=1);
 
+$stunUrl = env('SCREEN_ASSIST_STUN_URL', 'stun:stun.l.google.com:19302');
+$iceServers = [];
+
+if (is_string($stunUrl) && trim($stunUrl) !== '') {
+    $iceServers[] = ['urls' => trim($stunUrl)];
+}
+
+$turnUrl = env('SCREEN_ASSIST_TURN_URL');
+if (is_string($turnUrl) && trim($turnUrl) !== '') {
+    $turnServer = ['urls' => trim($turnUrl)];
+
+    $turnUsername = env('SCREEN_ASSIST_TURN_USERNAME');
+    if (is_string($turnUsername) && $turnUsername !== '') {
+        $turnServer['username'] = $turnUsername;
+    }
+
+    $turnCredential = env('SCREEN_ASSIST_TURN_CREDENTIAL');
+    if (is_string($turnCredential) && $turnCredential !== '') {
+        $turnServer['credential'] = $turnCredential;
+    }
+
+    $iceServers[] = $turnServer;
+}
+
+$rawPeerPort = env('SCREEN_ASSIST_PEERJS_PORT');
+$rawPeerSecure = env('SCREEN_ASSIST_PEERJS_SECURE');
+$rawCorsOrigins = env('SCREEN_ASSIST_CORS_ALLOWED_ORIGINS', '');
+$corsAllowedOrigins = is_string($rawCorsOrigins) && trim($rawCorsOrigins) !== ''
+    ? array_values(array_filter(array_map('trim', explode(',', $rawCorsOrigins)), static fn (string $origin): bool => $origin !== ''))
+    : [];
+
 return [
-    // Prefisso URL per tutte le rotte del pacchetto
+    // Prefisso URL per tutte le rotte del pacchetto (es. /supporto/sessione, /supporto/apristream)
     'route_prefix' => env('SCREEN_ASSIST_ROUTE_PREFIX', 'supporto'),
 
-    // Se true, il codice a 9 cifre NON viene inviato nella coda admin (stile AnyDesk)
-    'require_pin' => (bool) env('SCREEN_ASSIST_REQUIRE_PIN', false),
+    // Se true, il codice a 9 cifre NON viene trasmesso nella coda admin (modalità AnyDesk)
+    'require_pin' => filter_var(env('SCREEN_ASSIST_REQUIRE_PIN', false), FILTER_VALIDATE_BOOLEAN),
 
     // Se true (e require_pin = false), "Prendi in carico" apre subito la console video
-    'direct_open_on_accept' => (bool) env('SCREEN_ASSIST_DIRECT_OPEN', false),
+    'direct_open_on_accept' => filter_var(env('SCREEN_ASSIST_DIRECT_OPEN', false), FILTER_VALIDATE_BOOLEAN),
 
-    // Configurazione Server PeerJS (es. container Docker peerjs/peerjs-server)
+    // Configurazione Server PeerJS (se host/port/secure non sono dichiarati nel .env, vengono dedotti da APP_URL)
     'peerjs' => [
         'host' => env('SCREEN_ASSIST_PEERJS_HOST'),
-        'port' => (int) env('SCREEN_ASSIST_PEERJS_PORT', 9000),
+        'port' => $rawPeerPort !== null && $rawPeerPort !== '' ? (int) $rawPeerPort : null,
         'path' => env('SCREEN_ASSIST_PEERJS_PATH', '/myapp'),
-        'secure' => (bool) env('SCREEN_ASSIST_PEERJS_SECURE', false),
+        'secure' => $rawPeerSecure !== null && $rawPeerSecure !== ''
+            ? filter_var($rawPeerSecure, FILTER_VALIDATE_BOOLEAN)
+            : null,
         'key' => env('SCREEN_ASSIST_PEERJS_KEY', 'peerjs'),
-        'ice_servers' => [
-            ['urls' => 'stun:stun.l.google.com:19302'],
-        ],
+        'ice_servers' => $iceServers,
     ],
 
-    // Configurazione Broadcasting (riusa Laravel Echo / Reverb / Pusher)
+    // Configurazione Broadcasting Laravel (usa la connessione definita in BROADCAST_CONNECTION / BROADCAST_DRIVER + Laravel Echo)
     'broadcast' => [
         'channel' => env('SCREEN_ASSIST_BROADCAST_CHANNEL', 'assistenza-global'),
-        'private_channel' => (bool) env('SCREEN_ASSIST_PRIVATE_CHANNEL', false),
+        'private_channel' => filter_var(env('SCREEN_ASSIST_PRIVATE_CHANNEL', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
-    // Middleware per le rotte pagine e API
+    // Middleware Laravel applicati alle rotte pagine e API del pacchetto
     'middleware' => [
         'user' => ['web', 'auth'],
         'admin' => ['web', 'auth'],
@@ -38,9 +69,9 @@ return [
         'api_admin' => ['web', 'auth'],
     ],
 
-    // Gate opzionale per autorizzare gli operatori (es. Gate::define('screen-assist-admin', ...))
-    'admin_gate' => env('SCREEN_ASSIST_ADMIN_GATE', null),
+    // Nome del Gate Laravel per autorizzare gli operatori (es. Gate::define('screen-assist-admin', ...))
+    'admin_gate' => env('SCREEN_ASSIST_ADMIN_GATE'),
 
-    // Origini CORS consentite per gli asset serviti dal pacchetto (es. ['https://portale.example.it'] o ['*'])
-    'cors_allowed_origins' => [],
+    // Origini CORS opzionali per gli asset serviti dal pacchetto (separate da virgola in SCREEN_ASSIST_CORS_ALLOWED_ORIGINS)
+    'cors_allowed_origins' => $corsAllowedOrigins,
 ];

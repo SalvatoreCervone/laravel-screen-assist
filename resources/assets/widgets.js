@@ -34,6 +34,11 @@
     const rawUser = raw.user || {};
     const rawBroadcast = raw.broadcast || {};
 
+    const secure =
+      rawPeer.secure !== undefined
+        ? Boolean(rawPeer.secure)
+        : window.location.protocol === 'https:';
+
     return {
       baseUrl,
       sessionUrl: raw.sessionUrl || `${baseUrl}/sessione`,
@@ -44,6 +49,9 @@
         cancel: rawApi.cancel || `${baseUrl}/api/annulla`,
       },
       csrfToken: raw.csrfToken || metaCsrf || '',
+      authenticated: raw.authenticated !== undefined ? Boolean(raw.authenticated) : true,
+      canUser: raw.canUser !== undefined ? Boolean(raw.canUser) : true,
+      canAdmin: raw.canAdmin !== undefined ? Boolean(raw.canAdmin) : true,
       user: {
         name: rawUser.name || raw.userName || '',
         email: rawUser.email || raw.userEmail || '',
@@ -55,12 +63,11 @@
         port:
           rawPeer.port !== undefined && rawPeer.port !== null && rawPeer.port !== ''
             ? Number(rawPeer.port)
-            : 9000,
+            : secure
+              ? 8443
+              : 9000,
         path: rawPeer.path || '/myapp',
-        secure:
-          rawPeer.secure !== undefined
-            ? Boolean(rawPeer.secure)
-            : window.location.protocol === 'https:',
+        secure,
         key: rawPeer.key || 'peerjs',
         iceServers:
           Array.isArray(rawPeer.iceServers) && rawPeer.iceServers.length > 0
@@ -131,6 +138,10 @@
 
     connectedCallback() {
       this._config = getConfig();
+      if (this._config.canUser === false) {
+        this.shadowRoot.innerHTML = '';
+        return;
+      }
       this._render();
       this._initSync();
     }
@@ -321,11 +332,14 @@
 
     connectedCallback() {
       this._config = getConfig();
+      if (this._config.canAdmin === false) {
+        this.shadowRoot.innerHTML = '';
+        return;
+      }
+      this._echoAttempts = 0;
       this._render();
       this._initPeer();
-      if (!this._subscribeEcho()) {
-        this._echoRetryTimer = window.setTimeout(() => this._subscribeEcho(), 1500);
-      }
+      this._pollEcho();
     }
 
     disconnectedCallback() {
@@ -334,6 +348,20 @@
         this._echoRetryTimer = null;
       }
       this._disconnectAll();
+    }
+
+    _pollEcho() {
+      if (this._subscribeEcho()) {
+        return;
+      }
+      this._echoAttempts = (this._echoAttempts || 0) + 1;
+      if (this._echoAttempts >= 4) {
+        this._echoAvailable = false;
+        this._renderLists();
+      }
+      if (this._echoAttempts < 20) {
+        this._echoRetryTimer = window.setTimeout(() => this._pollEcho(), 500);
+      }
     }
 
     _getAdminName() {
@@ -357,8 +385,6 @@
 
     _subscribeEcho() {
       if (!window.Echo) {
-        this._echoAvailable = false;
-        this._renderLists();
         return false;
       }
 
@@ -367,6 +393,15 @@
       const ch = privateChannel
         ? window.Echo.private(channelName)
         : window.Echo.channel(channelName);
+
+      if (typeof ch.error === 'function') {
+        ch.error((err) => {
+          console.error('[screen-assist] Errore sottoscrizione canale Echo:', err);
+          this._statusMessage =
+            'Errore autorizzazione canale Echo (verifica BROADCAST_CONNECTION e Broadcast::routes).';
+          this._renderLists();
+        });
+      }
 
       ch.listenToAll((eventName, data = {}) => {
         if (matchesEvent(eventName, 'NuovaRichiestaSupporto')) {

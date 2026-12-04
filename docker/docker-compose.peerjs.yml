@@ -1,20 +1,17 @@
 # ==============================================================================
 # Docker Compose per salvatorecervone/laravel-screen-assist
-# Avvia Apache HTTPS autonomo (porta 8443 di default) + PeerJS Signaling Server
-# Non tocca l'Apache/Nginx della tua applicazione Laravel!
+# Legge direttamente le variabili dal .env della tua applicazione Laravel!
 # ==============================================================================
 #
-# Prima dell'avvio, inserisci i certificati SSL in docker/certs/fullchain.pem
-# e docker/certs/privkey.pem (per test locali puoi generarli con openssl).
+# 1. Pubblica i file Docker fuori da vendor/ nella tua app Laravel:
+#      php artisan vendor:publish --tag=screen-assist-docker
 #
-# Avvio rapido:
-#   docker compose -f docker/docker-compose.peerjs.yml up -d
+# 2. Avvia passando il .env di Laravel:
+#      docker compose --env-file .env -f docker/screen-assist/docker-compose.peerjs.yml up -d --build
 #
-# Nel .env della tua app Laravel:
-#   SCREEN_ASSIST_PEERJS_HOST=tuo-dominio.it
-#   SCREEN_ASSIST_PEERJS_PORT=8443
-#   SCREEN_ASSIST_PEERJS_PATH=/myapp
-#   SCREEN_ASSIST_PEERJS_SECURE=true
+# Porte esposte:
+#   - 127.0.0.1:9000 -> PeerJS HTTP/WS locale (sviluppo su localhost o reverse proxy Nginx/Apache :443)
+#   - 0.0.0.0:8443   -> Apache HTTPS/WSS autonomo (produzione con certificati SSL in SCREEN_ASSIST_SSL_CERTS_DIR)
 
 services:
   apache:
@@ -22,10 +19,13 @@ services:
       context: ./apache
     container_name: peerjs-apache
     restart: unless-stopped
+    environment:
+      SSL_CN: "${SCREEN_ASSIST_PEERJS_HOST:-localhost}"
+      PEERJS_PATH: "${SCREEN_ASSIST_PEERJS_PATH:-/myapp}"
     ports:
-      - "${PEERJS_HTTPS_PORT:-8443}:8443"
+      - "${SCREEN_ASSIST_PEERJS_SSL_PORT:-8443}:8443"
     volumes:
-      - ./certs:/usr/local/apache2/certs:ro
+      - "${SCREEN_ASSIST_SSL_CERTS_DIR:-./certs}:/usr/local/apache2/certs:ro"
     depends_on:
       - peerjs
 
@@ -33,12 +33,14 @@ services:
     image: peerjs/peerjs-server
     container_name: peerjs-server
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SCREEN_ASSIST_PEERJS_HTTP_PORT:-9000}:9000"
     expose:
       - "9000"
-    # Per test locali in HTTP senza Apache HTTPS puoi esporre la porta 9000:
-    # ports:
-    #   - "9000:9000"
-    command: --port 9000 --path /myapp
+    command: >-
+      --port 9000
+      --path ${SCREEN_ASSIST_PEERJS_PATH:-/myapp}
+      --key ${SCREEN_ASSIST_PEERJS_KEY:-peerjs}
 
   # ----------------------------------------------------------------------------
   # OPZIONALE: Server TURN (Coturn) per reti aziendali / NAT simmetrici rigidi
@@ -57,14 +59,12 @@ services:
   #     - --max-port=49200
   #     - --fingerprint
   #     - --lt-cred-mech
-  #     - --realm=supporto.azienda.it
-  #     - --user=streamuser:CambiaQuestaPasswordSicura
+  #     - --realm=${SCREEN_ASSIST_PEERJS_HOST:-localhost}
+  #     - --user=${SCREEN_ASSIST_TURN_USERNAME:-streamuser}:${SCREEN_ASSIST_TURN_CREDENTIAL:-CambiaQuestaPasswordSicura}
   #     - --external-ip=INSERISCI_IP_PUBBLICO_SERVER
   #     - --log-file=stdout
   #
-  # Poi aggiungi in config/screen-assist.php -> peerjs.ice_servers:
-  #   [
-  #       'urls' => 'turn:supporto.azienda.it:3478',
-  #       'username' => 'streamuser',
-  #       'credential' => 'CambiaQuestaPasswordSicura',
-  #   ],
+  # E nel .env della tua applicazione Laravel dichiara:
+  #   SCREEN_ASSIST_TURN_URL=turn:tuo-dominio.it:3478
+  #   SCREEN_ASSIST_TURN_USERNAME=streamuser
+  #   SCREEN_ASSIST_TURN_CREDENTIAL=CambiaQuestaPasswordSicura

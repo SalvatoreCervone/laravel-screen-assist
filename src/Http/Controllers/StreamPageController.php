@@ -14,7 +14,7 @@ class StreamPageController
     {
         return view('screen-assist::sessione-utente', [
             'streamConfig' => StreamConfigBuilder::build($request),
-            'hasCss' => $this->distAssetExists('sessione-utente.css'),
+            'hasCss' => StreamAssetController::resolveAssetPath('sessione-utente.css') !== null,
         ]);
     }
 
@@ -27,14 +27,7 @@ class StreamPageController
 
         return view('screen-assist::apri-stream', [
             'streamConfig' => StreamConfigBuilder::build($request, $sanitizedCode),
-            'hasCss' => $this->distAssetExists('apri-stream.css'),
+            'hasCss' => StreamAssetController::resolveAssetPath('apri-stream.css') !== null,
         ]);
-    }
-
-    protected function distAssetExists(string $file): bool
-    {
-        $path = dirname(__DIR__, 3) . '/resources/assets/' . $file;
-
-        return is_file($path) && is_readable($path);
     }
 }

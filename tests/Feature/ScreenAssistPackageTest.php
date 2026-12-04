@@ -10,18 +10,49 @@ use Illuminate\Support\Facades\Gate;
 use SalvatoreCervone\ScreenAssist\Events\NuovaRichiestaSupporto;
 use SalvatoreCervone\ScreenAssist\Events\RichiestaAnnullata;
 use SalvatoreCervone\ScreenAssist\Events\RichiestaPresaInCarico;
+use SalvatoreCervone\ScreenAssist\Support\StreamConfigBuilder;
 use SalvatoreCervone\ScreenAssist\Tests\TestCase;
 
 class ScreenAssistPackageTest extends TestCase
 {
-    public function test_config_defaults_are_loaded(): void
+    public function test_config_defaults_and_env_based_peerjs_resolution(): void
     {
         $this->assertSame('supporto', config('screen-assist.route_prefix'));
         $this->assertFalse(config('screen-assist.require_pin'));
-        $this->assertSame(9000, config('screen-assist.peerjs.port'));
+        $this->assertNull(config('screen-assist.peerjs.port'));
+        $this->assertNull(config('screen-assist.peerjs.secure'));
         $this->assertSame('/myapp', config('screen-assist.peerjs.path'));
+        $this->assertSame('peerjs', config('screen-assist.peerjs.key'));
         $this->assertSame(['web', 'auth'], config('screen-assist.middleware.user'));
         $this->assertSame(['web', 'auth'], config('screen-assist.middleware.api_user'));
+
+        // 1. Sviluppo locale HTTP: deduce automaticamente localhost:9000 e secure=false
+        config()->set('app.url', 'http://localhost:8000');
+        config()->set('screen-assist.peerjs.host', null);
+        config()->set('screen-assist.peerjs.port', null);
+        config()->set('screen-assist.peerjs.secure', null);
+
+        $localBuilt = StreamConfigBuilder::build(request());
+        $this->assertSame('localhost', $localBuilt['peerjs']['host']);
+        $this->assertSame(9000, $localBuilt['peerjs']['port']);
+        $this->assertFalse($localBuilt['peerjs']['secure']);
+
+        // 2. Produzione HTTPS: deduce automaticamente dominio da APP_URL, porta 8443 e secure=true
+        config()->set('app.url', 'https://portale.azienda.it');
+        $prodBuilt = StreamConfigBuilder::build(request());
+        $this->assertSame('portale.azienda.it', $prodBuilt['peerjs']['host']);
+        $this->assertSame(8443, $prodBuilt['peerjs']['port']);
+        $this->assertTrue($prodBuilt['peerjs']['secure']);
+
+        // 3. Variabili .env esplicite (es. reverse proxy su porta 443): hanno sempre priorità
+        config()->set('screen-assist.peerjs.host', 'peer.azienda.it');
+        config()->set('screen-assist.peerjs.port', 443);
+        config()->set('screen-assist.peerjs.secure', true);
+
+        $explicitBuilt = StreamConfigBuilder::build(request());
+        $this->assertSame('peer.azienda.it', $explicitBuilt['peerjs']['host']);
+        $this->assertSame(443, $explicitBuilt['peerjs']['port']);
+        $this->assertTrue($explicitBuilt['peerjs']['secure']);
     }
 
     public function test_nuova_richiesta_supporto_respects_require_pin_setting(): void
@@ -174,7 +205,7 @@ class ScreenAssistPackageTest extends TestCase
         $this->get('/supporto/assets/..%2F..%2Fcomposer.json')->assertNotFound();
     }
 
-    public function test_blade_directives_compile_properly(): void
+    public function test_blade_directives_compile_and_respect_auth_and_admin_gate(): void
     {
         $scripts = Blade::compileString('@screenAssistScripts');
         $button = Blade::compileString('@screenAssistButton');
@@ -188,6 +219,23 @@ class ScreenAssistPackageTest extends TestCase
 
         $this->assertNotSame('@screenAssistAdmin', $admin);
         $this->assertStringContainsString('<screen-assist-admin', $admin);
+
+        // Utente ospite non autenticato: non vede né bottone né pannello admin
+        $this->assertSame('', trim(Blade::render('@screenAssistButton')));
+        $this->assertSame('', trim(Blade::render('@screenAssistAdmin')));
+
+        // Con admin_gate configurato: utente normale vede solo @screenAssistButton, admin vede entrambi
+        config()->set('screen-assist.admin_gate', 'screen-assist-admin');
+        Gate::define('screen-assist-admin', fn ($user): bool => $user->email === 'admin@example.com');
+
+        $regularUser = $this->makeTestUser('Utente Normale', 'user@example.com');
+        $this->actingAs($regularUser);
+        $this->assertStringContainsString('<screen-assist-button></screen-assist-button>', Blade::render('@screenAssistButton'));
+        $this->assertSame('', trim(Blade::render('@screenAssistAdmin')));
+
+        $adminUser = $this->makeTestUser('Admin Helpdesk', 'admin@example.com');
+        $this->actingAs($adminUser);
+        $this->assertStringContainsString('<screen-assist-admin></screen-assist-admin>', Blade::render('@screenAssistAdmin'));
     }
 
     public function test_assets_endpoint_serves_all_compiled_dist_bundles_with_etag(): void
@@ -219,13 +267,14 @@ class ScreenAssistPackageTest extends TestCase
 
         Gate::define('screen-assist-admin', fn ($user): bool => $user->email === 'admin@example.com');
 
-        $regularUser = $this->makeTestUser('Utente Normale');
-        $regularUser->email = 'user@example.com';
-
-        $adminUser = $this->makeTestUser('Admin');
-        $adminUser->email = 'admin@example.com';
+        $regularUser = $this->makeTestUser('Utente Normale', 'user@example.com');
+        $adminUser = $this->makeTestUser('Admin', 'admin@example.com');
 
         $this->actingAs($regularUser)->get('/supporto/apristream')->assertForbidden();
+        $this->actingAs($regularUser)->postJson('/supporto/api/prendi-in-carico', [
+            'request_id' => 'req-forbidden',
+        ])->assertForbidden();
+
         $this->actingAs($adminUser)->get('/supporto/apristream')->assertOk();
     }
 }

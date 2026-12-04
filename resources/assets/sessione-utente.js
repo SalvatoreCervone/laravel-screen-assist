@@ -13,6 +13,11 @@
     const rawApi = raw.api || {};
     const rawUser = raw.user || {};
 
+    const secure =
+      rawPeer.secure !== undefined
+        ? Boolean(rawPeer.secure)
+        : window.location.protocol === 'https:';
+
     return {
       baseUrl,
       api: {
@@ -20,19 +25,18 @@
         cancel: rawApi.cancel || `${baseUrl}/api/annulla`,
       },
       csrfToken: raw.csrfToken || metaCsrf || '',
-      userName: rawUser.email || rawUser.name || raw.userName || 'Utente Ospite',
+      userName: rawUser.name || rawUser.email || raw.userName || 'Utente Ospite',
       requirePin: Boolean(raw.requirePin),
       peerjs: {
         host: rawPeer.host || window.location.hostname || 'localhost',
         port:
           rawPeer.port !== undefined && rawPeer.port !== null && rawPeer.port !== ''
             ? Number(rawPeer.port)
-            : 9000,
+            : secure
+              ? 8443
+              : 9000,
         path: rawPeer.path || '/myapp',
-        secure:
-          rawPeer.secure !== undefined
-            ? Boolean(rawPeer.secure)
-            : window.location.protocol === 'https:',
+        secure,
         key: rawPeer.key || 'peerjs',
         iceServers:
           Array.isArray(rawPeer.iceServers) && rawPeer.iceServers.length > 0

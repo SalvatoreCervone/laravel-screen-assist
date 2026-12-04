@@ -35,7 +35,7 @@ class ScreenAssistServiceProvider extends ServiceProvider
             return;
         }
 
-        $channel = (string) config('screen-assist.broadcast.channel', 'assistenza-global');
+        $channel = trim((string) config('screen-assist.broadcast.channel', 'assistenza-global'));
         if ($channel === '') {
             return;
         }
@@ -61,11 +61,11 @@ class ScreenAssistServiceProvider extends ServiceProvider
         });
 
         Blade::directive('screenAssistButton', static function (): string {
-            return "<?php echo '<screen-assist-button></screen-assist-button>'; ?>";
+            return "<?php if (\\SalvatoreCervone\\ScreenAssist\\Support\\StreamConfigBuilder::canAccessUser(auth()->user())) { echo '<screen-assist-button></screen-assist-button>'; } ?>";
         });
 
         Blade::directive('screenAssistAdmin', static function (): string {
-            return "<?php echo '<screen-assist-admin></screen-assist-admin>'; ?>";
+            return "<?php if (\\SalvatoreCervone\\ScreenAssist\\Support\\StreamConfigBuilder::canAccessAdmin(auth()->user())) { echo '<screen-assist-admin></screen-assist-admin>'; } ?>";
         });
     }
 
@@ -86,5 +86,9 @@ class ScreenAssistServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../resources/assets' => public_path('vendor/screen-assist'),
         ], 'screen-assist-assets');
+
+        $this->publishes([
+            __DIR__ . '/../docker' => base_path('docker/screen-assist'),
+        ], 'screen-assist-docker');
     }
 }
